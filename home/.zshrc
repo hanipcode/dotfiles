@@ -161,6 +161,11 @@ export PHP_INI_SCAN_DIR="/Users/hanifmuhammad/.config/herd-lite/bin:$PHP_INI_SCA
 eval "$(starship init zsh)"
 
 
+# Pi uses the second Claude account without changing the standalone Claude CLI login.
+export PI_CLAUDE_CODE_CONFIG_DIR="$HOME/.claude-second"
+# Use `claude-second auth login` to sign in to Pi's Claude account.
+alias claude-second='CLAUDE_CONFIG_DIR="$HOME/.claude-second" claude'
+
 # Machine-local credentials live outside this repository.
 # Setup:
 #   mkdir -p ~/.config/zsh
