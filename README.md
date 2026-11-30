@@ -8,10 +8,14 @@ in this repo *are* the live configs.
 git clone <this> ~/.dotfiles && cd ~/.dotfiles
 ./dot brew          # install packages
 ./dot stow          # symlink home/ into $HOME
+./dot agents        # coding agents, their integrations, seeds, MCP servers
 ./dot plugins       # link herdr plugins
 ./dot tools         # install and link personal CLIs (runbox, hanif-agent, hshot)
 ./dot doctor        # verify
 ```
+
+Or all of it at once: `./dot bootstrap`. See [New machine](#new-machine) for the
+files that do not come from git.
 
 ## How it works
 
@@ -38,14 +42,17 @@ and `dot doctor` fails loudly if a credential or a `.sock`/`.log` ever gets trac
 dot                          management CLI (stow + brew + skills + doctor)
 packages/Brewfile            brews, casks, taps, npm, vscode
 archive/skills/              disabled skills, outside agent discovery paths
+mcp/                         MCP server manifests per agent + sync.py (dot mcp)
+seed/                        configs copied once, then owned by the tool (dot seed)
+private/                     git-ignored: work MCP servers and skills
 home/                        stowed to $HOME
   .config/nvim/              lazy.nvim, Catppuccin Macchiato
   .config/sketchybar/        the bar (absorbed from its own repo)
   .config/ghostty/config
   .config/herdr/config.toml  tmux-style keys, ctrl+a prefix
   .config/btop/              conf + Macchiato theme
-  .config/opencode/          opencode.json, tui.json, commands/
-  .pi/agent/                 settings.json, themes/
+  .config/opencode/          AGENTS.md, tui.json, commands/
+  .pi/agent/                 settings.json, themes/, extensions/
   .agents/skills/            canonical personal Agent Skills
   .claude/settings.json      Claude settings
   .claude/skills/            compatibility links into .agents/skills
@@ -58,6 +65,91 @@ hanif-agent/                 reusable agent workflow CLI (adversarial review fir
 hshot/                       native macOS window screenshot CLI
 oxlint-rules/                dependency-free lint plugins copied into projects
 ```
+
+## New machine
+
+Git carries everything public. Three things have to be copied from the old
+machine first, by hand (AirDrop, 1Password, a USB stick — never this repo):
+
+| From the old machine | Holds |
+| --- | --- |
+| `~/.dotfiles/private/` | work MCP servers (`private/mcp/`), work-only skills |
+| `~/.config/zsh/local.zsh` | every token: MCP credentials, API keys (`chmod 600`) |
+| `~/.ssh/` | GitHub access, so the clone and `img2threejs` submodule work |
+
+`~/.config/zsh` is a stowed link into the repo, so `local.zsh` physically lives at
+`~/.dotfiles/home/.config/zsh/local.zsh` (git-ignored). Copy it there after cloning.
+
+Then:
+
+```sh
+xcode-select --install
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+git clone git@github.com:hanipcode/dotfiles.git ~/.dotfiles && cd ~/.dotfiles
+# copy private/ and local.zsh into place now
+./dot bootstrap
+```
+
+`bootstrap` runs `brew`, `stow`, `agents`, `plugins`, `tools`, then `doctor`. It
+finishes by listing the sign-ins only you can do: `pi` → `/login`,
+`claude-second auth login` (pi's Claude account), `claude auth login`,
+`codex login`, and `pi mcp login <server>` for each OAuth MCP server that
+`pi mcp list` reports as needing sign-in. MCP OAuth tokens are per machine and
+are not copied.
+
+`dot stow` first creates `~/.config`, `~/.local/bin`, `~/.pi/agent/extensions`,
+`~/.claude`, `~/.codex` and the other state-holding directories as real
+directories, so stow links the files inside them instead of folding the whole
+directory into this repo.
+
+## Coding agents
+
+| Agent | Config from this repo | Installed by |
+| --- | --- | --- |
+| pi | `settings.json`, `themes/`, `extensions/*` stowed; packages in `settings.json` install on first start | `pi.dev/install.sh` |
+| Claude Code | `~/.claude/settings.json` stowed (plugins, hooks, statusline) | `claude.ai/install.sh` |
+| Claude (pi's second account) | `seed/.claude-second/settings.json`; pi routes to it via the `claude-second` extension | — |
+| Codex | `seed/.codex/config.toml` | `npm i -g @openai/codex` |
+| OpenCode | `AGENTS.md`, `tui.json`, `commands/` stowed; `seed/.config/opencode/` | Brewfile |
+
+`dot agents` installs whichever are missing, then runs the integrations that
+write into those configs on every machine: `herdr integration install` for each
+agent (the `herdr-agent-state` hooks) and `supernala coding-agent install`
+(its skill, MCP entry and `~/.pi/agent/extensions/supernala.js`). Neither output
+is tracked here.
+
+**Seeds** (`seed/`, mirrors `$HOME`) are configs the tools rewrite in place, so a
+stowed symlink would not survive. `dot seed` copies each one only where no file
+exists yet, expanding `${HOME}`. After that the tool owns the file.
+
+## MCP servers
+
+Every agent keeps its MCP servers in a file that also holds credentials and app
+state, so they are managed by `mcp/sync.py` instead of stow:
+
+```
+mcp/<agent>.json            public servers, tracked        (pi, claude, claude-second, codex, opencode)
+private/mcp/<agent>.json    work servers + Claude project-scoped servers, git-ignored
+private/mcp/markers.txt     substrings that make capture file a server as private
+```
+
+Each manifest uses the agent's own server format under `"servers"` (Claude adds
+`"projects"`). Strings may contain `${HOME}` and `${VAR}`; the variables come from
+`local.zsh`. Servers whose variable is unset are skipped with a warning.
+
+```sh
+./dot mcp            # apply: add or replace managed servers in every agent
+./dot mcp status     # what apply would change, plus servers that exist only live
+./dot mcp capture    # rewrite the manifests from the live configs
+./dot mcp apply pi   # one agent
+```
+
+After adding a server to an agent the usual way (`pi mcp add`, `claude mcp add`,
+…), run `dot mcp capture` and commit. Capture replaces credential values with
+the `${VAR}` that holds them in `local.zsh` and refuses to write a clear-text
+credential it cannot map, so add the token to `local.zsh` first. Entries written
+by other installers (`supernala`, and Codex's `node_repl`/`computer-use`) are
+never captured.
 
 ## Window screenshots
 
@@ -114,6 +206,11 @@ Personal skills live once under `~/.agents/skills`. OpenCode, Codex, and pi load
 that Agent Skills standard location directly. Claude Code only scans
 `~/.claude/skills`, so each entry there is a relative symlink back to the canonical
 skill. Plugin-managed skills remain in each tool's own plugin cache.
+
+The second Claude account (`~/.claude-second`, used by pi through pi-claude-bridge
+and the `claude-second` alias) gets the same links in `~/.claude-second/skills`.
+`./dot skills reload` and every restow keep them in sync; Claude's own `synced/`
+directory there is left alone.
 
 Manage sourced skills through the wrapper so the CLI runs against the tracked
 collection, updates `home/skills-lock.json`, creates any missing Claude links, and
@@ -243,9 +340,12 @@ That means moving this repo breaks the link until you re-run `dot plugins`. See
 ## What is deliberately not here
 
 Credentials and machine state stay outside the repo, as real files:
-`~/.pi/agent/auth.json`, `~/.claude/.credentials.json`, `~/.codex/auth.json`,
-`~/.local/share/opencode/auth.json`, `~/.config/opencode/node_modules`, and herdr's
-sockets, logs, `session.json` and cloned plugins.
+`~/.pi/agent/auth.json`, `~/.pi/agent/mcp-auth.json`, `~/.claude/.credentials.json`,
+`~/.codex/auth.json`, `~/.local/share/opencode/auth.json`,
+`~/.config/opencode/node_modules`, and herdr's sockets, logs, `session.json` and
+cloned plugins. The generated MCP configs (`~/.pi/agent/mcp.json`,
+`~/.claude.json`, `~/.codex/config.toml`) contain expanded tokens and are never
+tracked.
 
 There is no secret management or per-machine templating — stow does not do that. If
 this ever needs to cover a second machine with different values, that is the point to

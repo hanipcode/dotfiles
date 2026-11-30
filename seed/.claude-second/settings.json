@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "plannotator": {
+      "source": {
+        "source": "github",
+        "repo": "backnotprop/plannotator"
+      }
+    }
+  },
+  "theme": "auto",
+  "enabledPlugins": {
+    "plannotator@plannotator": true
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "servers": {
+    "blender": {
+      "command": "/opt/homebrew/bin/uvx",
+      "args": [
+        "--python",
+        "3.11",
+        "blender-mcp"
+      ],
+      "env": {
+        "BLENDER_HOST": "127.0.0.1",
+        "DISABLE_TELEMETRY": "true"
+      }
+    },
+    "browse": {
+      "command": "${HOME}/.local/bin/browse",
+      "args": [
+        "mcp"
+      ]
+    },
+    "figma": {
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "figma-desktop": {
+      "url": "http://127.0.0.1:3845/mcp"
+    },
+    "linear": {
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "maple": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote@0.14.3",
+        "https://api.maple.dev/mcp",
+        "--transport",
+        "http-only"
+      ],
+      "startup_timeout_sec": 60.0
+    },
+    "notion": {
+      "url": "https://mcp.notion.com/mcp"
+    },
+    "pencil": {
+      "command": "/Applications/Pen.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
+      "args": [
+        "--app",
+        "desktop",
+        "--agent",
+        "codexCLI"
+      ]
+    },
+    "sentry": {
+      "url": "https://mcp.sentry.dev/mcp"
+    }
+  }
+}

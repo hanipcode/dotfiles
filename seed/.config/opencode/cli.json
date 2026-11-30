@@ -1,0 +1,32 @@
+{
+  "theme": {
+    "name": "catppuccin-macchiato"
+  },
+  "plugins": [
+    "${HOME}/.dotfiles/home/.config/opencode/hanip-keybind.js",
+    "${HOME}/.dotfiles/opencode-herdr/herdr-activity-plugin.mjs"
+  ],
+  "keybinds": {
+    "agent.cycle": "tab",
+    "model.cycle_favorite": "shift+tab",
+    "agent.cycle.reverse": "none",
+    "prompt.autocomplete.complete": "tab"
+  },
+  "diffs": {
+    "wrap": "word"
+  },
+  "session": {
+    "sidebar": "hide",
+    "scrollbar": false,
+    "thinking": "show",
+    "markdown": "rendered"
+  },
+  "animations": true,
+  "tabs": {
+    "layout": "horizontal",
+    "enabled": false
+  },
+  "debug": {
+    "devtools": false
+  }
+}

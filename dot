@@ -21,6 +21,22 @@ readonly SESSIONIZER_LINK="$HOME/.config/dotfiles"
 readonly STOW_IGNORE='^skills-lock\.json$'
 readonly SKILLS_DIR="$DOTFILES/home/.agents/skills"
 readonly DISABLED_SKILLS_DIR="$DOTFILES/archive/skills"
+readonly SEED_DIR="$DOTFILES/seed"
+readonly LOCAL_ENV="$HOME/.config/zsh/local.zsh"
+
+# Directories that must be REAL in $HOME before stowing. Stow folds a tree into one
+# symlink when the target does not exist, so on a fresh machine ~/.config, ~/.pi/agent
+# or ~/.claude would become links into this repo and every credential, session,
+# installer binary and node_modules the tools write there would land in the repo.
+# Creating them first makes stow link individual files instead.
+readonly REAL_DIRS=(
+  .config .config/opencode .config/herdr .config/btop .config/ghostty
+  .local .local/bin
+  .agents .agents/skills
+  .pi .pi/agent .pi/agent/extensions
+  .claude .claude/skills .claude-second .claude-second/skills
+  .codex
+)
 
 readonly BOLD=$'\033[1m' RESET=$'\033[0m'
 readonly RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' DIM=$'\033[2m'
@@ -125,13 +141,69 @@ sync_home_skill_links() {
       ok "linked ~/.claude/skills/$skill -> canonical skill"
     fi
   done
+
+  sync_claude_second_skill_links
+}
+
+# The second Claude account (CLAUDE_CONFIG_DIR=~/.claude-second, used by pi via
+# pi-claude-bridge and the `claude-second` alias) scans its own skills directory.
+# Link every canonical skill there too. Claude-managed entries such as `synced/`
+# are real directories and are left alone.
+readonly CLAUDE_SECOND_SKILLS_DIR="$HOME/.claude-second/skills"
+
+sync_claude_second_skill_links() {
+  local skill_source skill link target
+
+  mkdir -p "$CLAUDE_SECOND_SKILLS_DIR"
+
+  for skill_source in "$SKILLS_DIR"/*; do
+    [ -f "$skill_source/SKILL.md" ] || continue
+    skill="${skill_source##*/}"
+    link="$CLAUDE_SECOND_SKILLS_DIR/$skill"
+    target="../../.dotfiles/home/.agents/skills/$skill"
+    if [ -L "$link" ] && [ "$link/SKILL.md" -ef "$skill_source/SKILL.md" ]; then
+      :
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+      warn "~/.claude-second/skills/$skill already exists; leaving it unchanged"
+    else
+      ln -s "$target" "$link"
+      ok "linked ~/.claude-second/skills/$skill -> canonical skill"
+    fi
+  done
+
+  for link in "$CLAUDE_SECOND_SKILLS_DIR"/*; do
+    [ -L "$link" ] || continue
+    case "$(readlink "$link")" in
+      ../../.dotfiles/home/.agents/skills/*)
+        skill="${link##*/}"
+        if [ ! -f "$SKILLS_DIR/$skill/SKILL.md" ]; then
+          rm "$link"
+          ok "removed stale ~/.claude-second/skills/$skill link"
+        fi
+        ;;
+    esac
+  done
+}
+
+ensure_real_dirs() {
+  local rel
+  for rel in "${REAL_DIRS[@]}"; do
+    if [ -L "$HOME/$rel" ]; then
+      warn "~/$rel is a symlink; stow may have folded it (expected a real directory)"
+    elif [ ! -d "$HOME/$rel" ]; then
+      mkdir -p "$HOME/$rel"
+      ok "created ~/$rel (real directory, so stow links files inside it)"
+    fi
+  done
 }
 
 cmd_stow() {
   need stow || exit 1
   need git || exit 1
   git -C "$DOTFILES" submodule update --init --recursive
+  ensure_real_dirs
   sync_claude_skill_links
+  sync_claude_second_skill_links
   head_ "Stowing $DOTFILES/home -> $HOME"
   # -R restows: unlink then relink, which clears links to files you deleted or
   # renamed. Plain `stow home` would leave those dangling.
@@ -303,6 +375,121 @@ cmd_skills_update() {
   ( cd "$DOTFILES/home" && npx skills update "${args[@]}" )
 }
 
+# Seeds are configs the tools rewrite in place (Codex, OpenCode, the second Claude
+# account). A stowed symlink would be replaced by the tool's own write, so they are
+# copied once instead, only where no file exists yet. ${HOME} inside is expanded.
+cmd_seed() {
+  head_ "Seeding configs the tools own"
+  local src rel dest content
+  while IFS= read -r src; do
+    rel="${src#"$SEED_DIR"/}"
+    dest="$HOME/$rel"
+    if [ -e "$dest" ]; then
+      ok "~/$rel exists; leaving it"
+      continue
+    fi
+    mkdir -p "$(dirname "$dest")"
+    content="$(cat "$src")"
+    printf '%s\n' "${content//\$\{HOME\}/$HOME}" > "$dest"
+    chmod 600 "$dest"
+    ok "seeded ~/$rel"
+  done < <(find "$SEED_DIR" -type f ! -name .DS_Store | sort)
+}
+
+# Python 3.11+ for tomllib. macOS's /usr/bin/python3 is older; brew's is not.
+python311() {
+  local py
+  for py in python3 python3.14 python3.13 python3.12 python3.11; do
+    if command -v "$py" >/dev/null 2>&1 &&
+       "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+      printf '%s\n' "$py"
+      return 0
+    fi
+  done
+  bad "python 3.11+ is required (brew install python@3.11)"
+  return 1
+}
+
+# MCP servers live in mcp/<agent>.json (public) and private/mcp/<agent>.json
+# (work servers, git-ignored). Credentials are ${VAR}s exported by local.zsh.
+cmd_mcp() {
+  local py
+  py="$(python311)" || return 1
+  head_ "MCP servers (${1:-apply})"
+  if [ -f "$LOCAL_ENV" ]; then
+    # shellcheck disable=SC1090
+    set -a; . "$LOCAL_ENV"; set +a
+  else
+    warn "$LOCAL_ENV missing; servers that need credentials will be skipped"
+  fi
+  if [ ! -d "$DOTFILES/private/mcp" ]; then
+    warn "private/mcp missing; work MCP servers will not be configured (copy private/ from the old machine)"
+  fi
+  "$py" "$DOTFILES/mcp/sync.py" "${@:-apply}"
+}
+
+# Coding agents and the integrations that write into their configs. Each step is
+# skipped when already installed, so this is safe to re-run.
+cmd_agents() {
+  head_ "Coding agents"
+  if command -v pi >/dev/null 2>&1; then ok "pi $(pi --version 2>/dev/null | head -1)"
+  else curl -fsSL https://pi.dev/install.sh | sh && ok "installed pi"; fi
+
+  if command -v claude >/dev/null 2>&1; then ok "claude $(claude --version 2>/dev/null | head -1)"
+  else curl -fsSL https://claude.ai/install.sh | bash && ok "installed claude"; fi
+
+  local pkg bin
+  for pkg in @openai/codex:codex @supernala/cli:supernala; do
+    bin="${pkg##*:}"
+    if command -v "$bin" >/dev/null 2>&1; then ok "$bin"
+    else need npm && npm install -g "${pkg%:*}" && ok "installed $bin"; fi
+  done
+  command -v opencode >/dev/null 2>&1 && ok "opencode" || warn "opencode missing (dot brew installs it)"
+
+  head_ "MCP server dependencies"
+  local aseprite="$HOME/.local/share/aseprite-mcp"
+  if [ -d "$aseprite" ]; then ok "aseprite-mcp"
+  else git clone https://github.com/diivi/aseprite-mcp.git "$aseprite" && ok "cloned aseprite-mcp"; fi
+  if [ -x "$HOME/.local/bin/browse" ]; then ok "browse"
+  else warn "browse missing: install it, then run 'browse install -a none' to connect the Chrome extension"; fi
+
+  cmd_seed
+
+  head_ "Agent integrations"
+  # The second Claude account is pi's; herdr must hook the standalone one.
+  if command -v herdr >/dev/null 2>&1; then
+    local agent
+    for agent in pi claude codex opencode; do
+      env -u CLAUDE_CONFIG_DIR herdr integration install "$agent" >/dev/null && ok "herdr integration: $agent" ||
+        warn "herdr integration install $agent failed"
+    done
+  else
+    warn "herdr missing; skipping its agent integrations"
+  fi
+  if command -v supernala >/dev/null 2>&1; then
+    supernala coding-agent install && ok "supernala skill, MCP and pi extension" ||
+      warn "supernala coding-agent install failed (pair first: supernala start)"
+  fi
+
+  cmd_mcp apply
+
+  head_ "Sign-ins left to do by hand"
+  printf '  %s\n' \
+    "pi                   pi  then /login   (pi-claude-bridge uses: claude-second auth login)" \
+    "claude               claude auth login" \
+    "codex                codex login" \
+    "OAuth MCP servers    pi mcp list   then  pi mcp login <server>"
+}
+
+cmd_bootstrap() {
+  cmd_brew
+  cmd_stow
+  cmd_agents
+  cmd_plugins
+  cmd_tools
+  cmd_doctor || true
+}
+
 cmd_brew() {
   need brew || exit 1
   head_ "Installing from packages/Brewfile"
@@ -386,6 +573,29 @@ cmd_doctor() {
     else bad "$rel missing"; fail=1
     fi
   done
+
+  head_ "Coding agents"
+  for t in pi claude codex opencode supernala; do
+    if command -v "$t" >/dev/null 2>&1; then ok "$t"; else bad "$t missing (dot agents)"; fail=1; fi
+  done
+  local ext
+  for ext in "$DOTFILES"/home/.pi/agent/extensions/*/; do
+    ext="$(basename "$ext")"
+    if [ -e "$HOME/.pi/agent/extensions/$ext" ]; then ok "pi extension $ext"
+    else bad "pi extension $ext not linked (dot stow)"; fail=1; fi
+  done
+  for rel in .pi/agent/extensions/herdr-agent-state.ts .pi/agent/extensions/supernala.js; do
+    [ -e "$HOME/$rel" ] && ok "$rel" || warn "$rel missing (dot agents installs it)"
+  done
+  local py
+  if py="$(python311 2>/dev/null)"; then
+    if ( [ -f "$LOCAL_ENV" ] && { set -a; . "$LOCAL_ENV"; set +a; }
+         "$py" "$DOTFILES/mcp/sync.py" status >/dev/null 2>&1 ); then
+      ok "MCP servers match mcp/ manifests"
+    else
+      warn "MCP servers drifted from mcp/ manifests (dot mcp status)"
+    fi
+  fi
 
   head_ "Agent skills"
   local skill_source skill
@@ -476,6 +686,10 @@ ${BOLD}COMMANDS${RESET}
     plugins     Relink herdr plugins and reload herdr config
     tools       Install and link personal CLI tools
     skills ...  Manage skills; supports enable/disable/reload plus the upstream CLI
+    agents      Install coding agents + integrations, seed configs, apply MCP servers
+    seed        Copy seed/ configs the tools own, where missing
+    mcp [cmd]   MCP servers: apply (default) | status | capture  [agent...]
+    bootstrap   New machine: brew, stow, agents, plugins, tools, doctor
     update      Pull, stow, brew, plugins
     doctor      Check tools, symlinks, and that no secrets or state got tracked
 
@@ -492,6 +706,10 @@ case "${1:-}" in
   plugins) cmd_plugins ;;
   tools)   cmd_tools ;;
   skills)  shift; cmd_skills "$@" ;;
+  agents)  cmd_agents ;;
+  seed)    cmd_seed ;;
+  mcp)     shift; cmd_mcp "$@" ;;
+  bootstrap) cmd_bootstrap ;;
   update)  cmd_update ;;
   doctor)  cmd_doctor ;;
   ""|-h|--help|help) usage ;;

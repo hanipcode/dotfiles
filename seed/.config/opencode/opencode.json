@@ -1,0 +1,41 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "*": "allow",
+    "edit": {
+      "*": "allow",
+      "*eslint.config.*": "ask",
+      "*.eslintrc*": "ask",
+      "*.eslintignore": "ask",
+      "*biome.json": "ask",
+      "*biome.jsonc": "ask",
+      "*.oxlintrc.json": "ask",
+      "*oxlint.config.*": "ask"
+    }
+  },
+  "references": {
+    "effect": {
+      "repository": "Effect-TS/effect",
+      "branch": "main",
+      "description": "Use for Effect V4 API signatures, source, tests, and current examples whenever Effect code changes."
+    },
+    "beautiful-ui": {
+      "repository": "slev12397/beautiful-ui",
+      "branch": "main",
+      "description": "Use as Fungsi's canonical visual, interaction, motion, loading, and agent-interface reference when designing or implementing frontend UI."
+    }
+  },
+  "provider": {
+    "openai": {
+      "options": {
+        "headerTimeout": 60000
+      },
+      "models": {
+        "gpt-6-astra": {
+          "name": "GPT-6 Astra"
+        }
+      }
+    }
+  },
+  "websearch": false
+}

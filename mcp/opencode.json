@@ -1,0 +1,83 @@
+{
+  "servers": {
+    "beui-pro": {
+      "type": "remote",
+      "url": "https://mcp.beui.dev/pro/mcp"
+    },
+    "browse": {
+      "type": "local",
+      "command": [
+        "${HOME}/.local/bin/browse",
+        "mcp"
+      ],
+      "cwd": "${HOME}",
+      "pool": true,
+      "environment": {
+        "OPENCODE_BROWSER_RUNTIME": "auto-update"
+      }
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ],
+      "enabled": false
+    },
+    "cloudflare-api": {
+      "type": "remote",
+      "url": "https://mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-bindings": {
+      "type": "remote",
+      "url": "https://bindings.mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-observability": {
+      "type": "remote",
+      "url": "https://observability.mcp.cloudflare.com/mcp"
+    },
+    "integrations": {
+      "type": "remote",
+      "url": "https://integrations.sh/mcp"
+    },
+    "linear": {
+      "type": "remote",
+      "url": "https://mcp.linear.app/mcp",
+      "enabled": true
+    },
+    "maple": {
+      "type": "remote",
+      "url": "https://api.maple.dev/mcp"
+    },
+    "openrouter": {
+      "type": "remote",
+      "url": "https://mcp.openrouter.ai/mcp"
+    },
+    "paper": {
+      "type": "remote",
+      "url": "http://127.0.0.1:29979/mcp"
+    },
+    "pencil": {
+      "command": [
+        "/Applications/Pen.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
+        "--app",
+        "desktop",
+        "--agent",
+        "openCodeCLI"
+      ],
+      "enabled": true,
+      "type": "local"
+    },
+    "planetscale": {
+      "type": "remote",
+      "url": "https://mcp.pscale.dev/mcp/planetscale"
+    },
+    "posthog": {
+      "type": "remote",
+      "url": "https://mcp.posthog.com/mcp?mode=cli&project_id=505977",
+      "enabled": true,
+      "timeout": 30000
+    }
+  }
+}

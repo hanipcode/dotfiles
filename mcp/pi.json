@@ -1,0 +1,130 @@
+{
+  "servers": {
+    "aseprite": {
+      "command": "/opt/homebrew/bin/uv",
+      "args": [
+        "--directory",
+        "${HOME}/.local/share/aseprite-mcp",
+        "run",
+        "-m",
+        "aseprite_mcp"
+      ],
+      "env": {
+        "ASEPRITE_PATH": "/Applications/Aseprite.app/Contents/MacOS/aseprite"
+      },
+      "description": "Create and edit pixel art in Aseprite: canvas, drawing, layers, animation, palettes, export."
+    },
+    "atlassian": {
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "description": "Access Jira issues and Confluence content through Atlassian."
+    },
+    "beui-pro": {
+      "url": "https://mcp.beui.dev/pro/mcp"
+    },
+    "browse": {
+      "command": "${HOME}/.local/bin/browse",
+      "args": [
+        "mcp"
+      ]
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ],
+      "enabled": false
+    },
+    "cloudflare-api": {
+      "url": "https://mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-bindings": {
+      "url": "https://bindings.mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-docs": {
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "description": "Search Cloudflare product and developer documentation."
+    },
+    "cloudflare-observability": {
+      "url": "https://observability.mcp.cloudflare.com/mcp"
+    },
+    "figma-desktop": {
+      "url": "http://127.0.0.1:3845/mcp",
+      "description": "Read design context, metadata, screenshots, and variables from the Figma desktop app."
+    },
+    "integrations": {
+      "url": "https://integrations.sh/mcp"
+    },
+    "linear": {
+      "url": "https://mcp.linear.app/mcp",
+      "enabled": true
+    },
+    "maple": {
+      "url": "https://api.maple.dev/mcp"
+    },
+    "notion": {
+      "url": "https://mcp.notion.com/mcp",
+      "description": "Search and work with Notion pages, databases, and workspace content."
+    },
+    "openrouter": {
+      "url": "https://mcp.openrouter.ai/mcp"
+    },
+    "paper": {
+      "url": "http://127.0.0.1:29979/mcp",
+      "enabled": false
+    },
+    "pencil": {
+      "command": "/Applications/Pen.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
+      "args": [
+        "--app",
+        "desktop",
+        "--agent",
+        "openCodeCLI"
+      ],
+      "enabled": false
+    },
+    "planetscale": {
+      "url": "https://mcp.pscale.dev/mcp/planetscale"
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
+      "description": "Browser automation through the Playwright MCP server.",
+      "enabled": false
+    },
+    "posthog": {
+      "url": "https://mcp.posthog.com/mcp?mode=cli&project_id=505977",
+      "enabled": true,
+      "timeout": 30
+    },
+    "slack": {
+      "url": "https://mcp.slack.com/mcp",
+      "oauth": {
+        "clientId": "1601185624273.8899143856786",
+        "callbackPort": 3118
+      },
+      "description": "Search and work with Slack messages, channels, and conversations."
+    },
+    "supernala": {
+      "command": "supernala",
+      "args": [
+        "mcp"
+      ],
+      "toolExposure": {
+        "html_render": "direct",
+        "machine_list": "direct",
+        "machine_sessions_start": "direct",
+        "machine_sessions_read": "direct",
+        "image_show": "direct"
+      },
+      "description": "Supernala: the Owner's Agents, Databases, Trackers, Forms, Documents, Sites, Files and reminders, and html_render and image_show in Supernala Sessions. Run subagents (parallel or long work) as Sessions on this computer: machine_list (thisComputer), machine_sessions_start, then poll machine_sessions_read."
+    },
+    "vercel": {
+      "url": "https://mcp.vercel.com",
+      "description": "Access Vercel projects, deployments, logs, and documentation."
+    }
+  }
+}

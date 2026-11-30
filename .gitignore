@@ -57,6 +57,17 @@ home/.pi/agent/sessions/
 home/.pi/agent/npm/
 home/.pi/agent/mcp-oauth/
 home/.pi/todos/
+# Written by `dot mcp` with credentials expanded; the source is mcp/pi.json.
+home/.pi/agent/mcp.json
+home/.pi/agent/mcp-auth.json
+home/.pi/agent/mcp.log*
+home/.pi/agent/install/
+home/.pi/agent/bin/
+home/.pi/agent/git/
+home/.pi/agent/claude-bridge*
+# Installed by `herdr integration install pi` and `supernala coding-agent install`.
+home/.pi/agent/extensions/herdr-agent-state.ts
+home/.pi/agent/extensions/supernala.js
 
 # --- opencode -----------------------------------------------------------------
 home/.config/opencode/node_modules/
@@ -91,3 +102,6 @@ hshot/.build/
 # --- machine-local escape hatch -----------------------------------------------
 # Anything you need on this machine only. Sourced by .zshrc if present.
 home/.config/zsh/local.zsh
+
+# --- python ---
+__pycache__/
