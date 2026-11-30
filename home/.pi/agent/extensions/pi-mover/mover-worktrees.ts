@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { refreshMoverMainBase } from "./mover-main-base.ts";
 import { MoverFailure, parseMoverWorktrees, sortMoverWorktrees, type MoverResult, type MoverWorktree } from "./mover-domain.ts";
 
 /** Argument-safe executable boundary used by Git and Herdr operations. */
@@ -56,29 +57,11 @@ export class MoverWorktrees {
       const existing = await this.commands.run("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], cwd);
       if (existing.code === 0) return { ok: false, error: new MoverFailure(`Branch ${branch} already exists. Choose a new name or select its checkout.`) };
       if (existing.code !== 1) return this.commandFailure(existing);
-      const remote = await this.commands.run("git", ["remote", "get-url", "origin"], cwd);
-      let hasRemoteMain = false;
-      if (remote.code === 0) {
-        const advertised = await this.commands.run("git", ["ls-remote", "--exit-code", "--heads", "origin", "refs/heads/main"], cwd);
-        if (advertised.code === 0) {
-          const fetched = await this.commands.run("git", ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], cwd);
-          if (fetched.code !== 0) return this.commandFailure(fetched);
-          hasRemoteMain = true;
-        } else if (advertised.code !== 2) return this.commandFailure(advertised);
-      } else if (remote.code !== 2) return this.commandFailure(remote);
-      const remoteMain = hasRemoteMain
-        ? await this.commands.run("git", ["show-ref", "--verify", "--quiet", "refs/remotes/origin/main"], cwd)
-        : { code: 1, stdout: "", stderr: "" };
-      let base = "refs/remotes/origin/main";
-      if (remoteMain.code !== 0) {
-        if (remoteMain.code !== 1) return this.commandFailure(remoteMain);
-        const localMain = await this.commands.run("git", ["show-ref", "--verify", "--quiet", "refs/heads/main"], cwd);
-        if (localMain.code !== 0) return { ok: false, error: new MoverFailure("Neither origin/main nor local main exists; no worktree created.") };
-        base = "refs/heads/main";
-      }
+      const base = await refreshMoverMainBase(this.commands, cwd);
+      if (!base.ok) return base;
       const primary = inventory.value.root;
       const path = join(dirname(primary), `${basename(primary)}-worktrees`, branch.replaceAll("/", "--"));
-      const added = await this.commands.run("git", ["worktree", "add", "--no-track", "-b", branch, "--", path, base], cwd);
+      const added = await this.commands.run("git", ["worktree", "add", "--no-track", "-b", branch, "--", path, base.value], cwd);
       if (added.code !== 0) return this.commandFailure(added);
       return { ok: true, value: await realpath(path) };
     } catch (error) { return this.failure(error); }

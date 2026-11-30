@@ -183,7 +183,7 @@ test("picker supports typed d, list deletion, empty-match creation, Shift+Enter,
   assert.deepEqual(actions.pop(), { kind: "create", name: "d", sessionMode: "move" });
   const deletion = new MoverPicker(trees, "/repo/main", theme, action => actions.push(action), () => {});
   deletion.handleInput("\t");
-  deletion.handleInput("d");
+  deletion.handleInput("\x04");
   assert.deepEqual(actions.pop(), { kind: "delete", path: "/repo/main" });
   const herdrPicker = new MoverPicker(trees, "/repo/main", theme, action => actions.push(action), () => {});
   herdrPicker.handleInput("nonexistent");
@@ -447,4 +447,21 @@ test("move stages safely when the source is already in the destination session d
   // Cancellation removes only the staged copy, not the active source.
   await rm(prepared.path);
   assert.equal(await readFile(source, "utf8"), contents);
+});
+
+test("Ctrl+D requests deletion from input focus while plain d in list focus remains searchable", () => {
+  const trees: MoverWorktree[] = [
+    { path: "/repo/develop", branch: "develop", locked: false, bare: false, lastVisited: 1 },
+    { path: "/repo/topic", branch: "topic", locked: false, bare: false, lastVisited: null },
+  ];
+  const actions: MoverPickerAction[] = [];
+  const picker = new MoverPicker(trees, "/repo/main", { fg: (_color, text) => text }, action => actions.push(action), () => {});
+  picker.handleInput("\x04");
+  assert.deepEqual(actions.pop(), { kind: "delete", path: "/repo/develop" });
+  picker.handleInput("\t");
+  picker.handleInput("d");
+  assert.equal(actions.length, 0);
+  picker.handleInput("\r");
+  assert.deepEqual(actions.pop(), { kind: "move", path: "/repo/develop", sessionMode: "move" });
+  assert.ok(picker.render(80).some(line => line.includes("Ctrl+D delete selected")));
 });

@@ -25,13 +25,13 @@ Search filters the current repository's paths and branches, preserving most-rece
 - **Enter on Create**: create the Git worktree, then open/focus it using the same policy. No Shift+Enter is needed (it is accepted as an alias). The Move/Fork toggle applies only when starting a session, not when focusing an existing workspace.
 - **Up/Down**: select a row and focus the list.
 - **Tab**: toggle input/list focus.
-- **d with list focus**: confirm deletion of the selected checkout. Typing `d` in the input types normally.
+- **Ctrl+D**: confirm deletion of the selected checkout, from either input or list focus. Plain `d` is always search text.
 - **Mouse hover**: select a row; left-click chooses it. Clicking uses the same open/focus policy as Enter.
 - **Escape**: close without changing anything.
 
 ## Creation policy
 
-New branches always start from refreshed `refs/remotes/origin/main`. If origin is absent or has no main branch, use `refs/heads/main`. An origin fetch failure is an error, not permission to silently use a stale ref or feature branch. If neither main exists, nothing is created. Existing branch names are rejected rather than reused with an unintended base.
+New branches always start from refreshed `refs/remotes/origin/main`. Mover fetches before creation; it never pulls/merges into the source checkout or changes its branch. `/herdr-create` uses the same main-refresh policy. If origin is absent or has no main branch, use `refs/heads/main`. An origin fetch failure is an error, not permission to silently use a stale ref or feature branch. If neither main exists, nothing is created. Existing branch names are rejected rather than reused with an unintended base.
 
 Checkouts are created beside the primary checkout under `<primary-name>-worktrees/<name>`, replacing `/` in branch names with `--` for the directory. For example `/projects/project-worktrees/feature--sandbox`. No `.bare` conversion, symlink layout, external skill, commit, or push is required. Herdr represents each managed worktree as a workspace grouped under its source repository in the sidebar. Mover uses Git for the exact main-base policy, then `herdr worktree open --workspace <source> --path <checkout>` to register it as a native Herdr worktree—not a plain tab.
 
@@ -64,6 +64,7 @@ Visit history is stored in append-only per-path files under `~/.pi/agent/pi-move
 - `mover-extension.ts`: Pi command and runtime replacement.
 - `mover-picker.ts`: keyboard/mouse picker and bounded rendering.
 - `mover-worktrees.ts`: Git operations and visit history.
+- `mover-main-base.ts`: shared origin/main refresh and local-main fallback policy.
 - `mover-sessions.ts`: session relocation preparation and source archival.
 - `mover-herdr.ts`: native Herdr worktree opening, session launch, and pane-use checks.
 - `mover-domain.ts`: parsing, search, ordering, and relative times.

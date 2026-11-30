@@ -1,14 +1,19 @@
 {
-  "lastChangelogVersion": "1.2.0",
+  "lastChangelogVersion": "1.5.0",
   "theme": "catppuccin-macchiato",
-  "defaultProvider": "openai",
-  "defaultModel": "gpt-6.1-sol",
+  "defaultProvider": "claude-bridge",
+  "defaultModel": "claude-opus-5-5",
   "defaultThinkingLevel": "medium",
   "packages": [
-    "npm:@plannotator/pi-extension",
-    "npm:pi-claude-bridge"
+    "npm:@diegopetrucci/pi-fast",
+    "https://github.com/elidickinson/pi-claude-bridge"
   ],
   "deviceId": "3d9f31f3-b302-4728-a1fb-dac747bafe55",
   "defaultProjectTrust": "always",
-  "tuiMode": "fullscreen"
+  "tuiMode": "fullscreen",
+  "hideThinkingBlock": false,
+  "extensionChangelogVersions": {
+    "{\"source\":\"https://github.com/elidickinson/pi-claude-bridge\",\"scope\":\"user\"}": "0.9.3"
+  },
+  "steeringMode": "all"
 }

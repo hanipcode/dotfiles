@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { appendFile, mkdir, readFile, realpath } from "node:fs/promises";
+import { join, sep } from "node:path";
 
 /** Herdfast failures are surfaced without changing the current Pi session. */
 export class HerdfastFailure extends Error {
@@ -23,6 +23,7 @@ export type HerdfastWorktree = {
   readonly label: string;
   readonly branch: string;
   readonly current: boolean;
+  readonly linked: boolean;
   readonly visitedAt: number;
 };
 
@@ -47,15 +48,15 @@ export class HerdfastWorktrees {
       const worktrees: HerdfastWorktree[] = [];
       for (const tree of result.worktrees) {
         if (!isHerdfastObject(tree)) throw new HerdfastFailure("Invalid Herdr worktree entry.");
-        if (tree.open_workspace_id === undefined || tree.is_bare === true) continue;
-        if (typeof tree.open_workspace_id !== "string" || typeof tree.path !== "string" || (tree.branch !== undefined && typeof tree.branch !== "string") || (tree.label !== undefined && typeof tree.label !== "string")) throw new HerdfastFailure("Invalid open Herdr worktree.");
+        if (tree.open_workspace_id == null || tree.is_bare === true) continue;
+        if (typeof tree.open_workspace_id !== "string" || typeof tree.path !== "string" || (tree.branch != null && typeof tree.branch !== "string") || (tree.label !== undefined && typeof tree.label !== "string")) throw new HerdfastFailure("Invalid open Herdr worktree.");
         const current = tree.open_workspace_id === workspaceId;
         let visitedAt = history.get(tree.path) ?? 0;
         if (current) {
           visitedAt = Math.max(this.now(), ...history.values(), 0) + 1;
           await this.visit(repoKey, tree.path, visitedAt);
         }
-        worktrees.push({ workspaceId: tree.open_workspace_id, path: tree.path, label: tree.label ?? tree.path, branch: tree.branch ?? "detached", current, visitedAt });
+        worktrees.push({ workspaceId: tree.open_workspace_id, path: tree.path, label: tree.label ?? tree.path, branch: tree.branch ?? "detached", current, linked: tree.is_linked_worktree === true, visitedAt });
       }
       worktrees.sort((a, b) => b.visitedAt - a.visitedAt || a.path.localeCompare(b.path));
       return { ok: true, value: { repoKey, repoName: result.source.repo_name, worktrees } };
@@ -71,6 +72,27 @@ export class HerdfastWorktrees {
     try {
       if (!live.current) await this.run(["workspace", "focus", live.workspaceId], cwd);
       await this.visit(inventory.value.repoKey, live.path, Math.max(this.now(), ...inventory.value.worktrees.map(tree => tree.visitedAt)) + 1);
+      return { ok: true, value: undefined };
+    } catch (error) { return herdfastFailure(error); }
+  }
+
+  /** Remove a confirmed non-current linked checkout through Herdr's non-force Git removal, then close its workspace. */
+  async remove(cwd: string, workspaceId: string, target: HerdfastWorktree): Promise<HerdfastResult<void>> {
+    const inventory = await this.list(cwd, workspaceId);
+    if (!inventory.ok) return inventory;
+    const live = inventory.value.worktrees.find(tree => tree.workspaceId === target.workspaceId && tree.path === target.path);
+    if (!live) return { ok: false, error: new HerdfastFailure("Selected worktree is no longer open. Run /hf again.") };
+    if (live.current) return { ok: false, error: new HerdfastFailure("Cannot delete the current workspace's worktree.") };
+    if (!live.linked) return { ok: false, error: new HerdfastFailure("Cannot delete the primary checkout; select a linked worktree.") };
+    try {
+      const path = await realpath(live.path);
+      const currentCwd = await realpath(cwd);
+      if (currentCwd === path || currentCwd.startsWith(`${path}${sep}`)) throw new HerdfastFailure("Cannot delete the current working directory's worktree.");
+      for (const tree of inventory.value.worktrees.filter(tree => tree.current)) {
+        if (await realpath(tree.path) === path) throw new HerdfastFailure("Cannot delete a checkout used by the current workspace.");
+      }
+      // Herdr runs non-force git worktree remove before closing panes. Git refuses dirty/locked checkouts and keeps the branch.
+      await this.run(["worktree", "remove", "--workspace", live.workspaceId], cwd);
       return { ok: true, value: undefined };
     } catch (error) { return herdfastFailure(error); }
   }

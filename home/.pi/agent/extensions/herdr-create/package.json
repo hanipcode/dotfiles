@@ -1,0 +1,22 @@
+{
+  "name": "herdr-create-extension",
+  "private": true,
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.2.0",
+    "@earendil-works/pi-tui": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.2"
+  },
+  "scripts": {
+    "test": "node --experimental-transform-types --test herdr-create.test.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

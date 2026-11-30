@@ -10,7 +10,7 @@ export type MoverPickerAction =
   | { readonly kind: "create"; readonly name: string; readonly sessionMode: MoverSessionMode }
   | { readonly kind: "delete"; readonly path: string };
 
-/** Search-first worktree picker; list focus keeps the deletion key out of name entry. */
+/** Search-first worktree picker; Ctrl+D requests deletion without reserving ordinary search characters. */
 export class MoverPicker {
   private readonly input = new Input({ prompt: "worktree name: " });
   private selected = 0;
@@ -55,7 +55,7 @@ export class MoverPicker {
       else if (this.input.getValue().trim()) this.done({ kind: "create", name: this.input.getValue().trim(), sessionMode: this.sessionMode });
       return;
     }
-    if (this.listFocused && data === "d") {
+    if (matchesKey(data, Key.ctrl("d"))) {
       const selected = this.filtered()[this.selected];
       if (selected) this.done({ kind: "delete", path: selected.path });
       return;
@@ -113,7 +113,7 @@ export class MoverPicker {
         lines.push(frame(index === this.selected ? this.theme.fg("accent", text) : text));
       }
     }
-    lines.push(frame(""), frame(this.theme.fg("dim", "↑↓ select · Enter open/focus or create")), frame(this.theme.fg("dim", "Tab input/list · d delete selected · Esc close")), this.theme.fg("borderAccent", "└") + border + this.theme.fg("borderAccent", "┘"));
+    lines.push(frame(""), frame(this.theme.fg("dim", "↑↓ select · Enter open/focus or create")), frame(this.theme.fg("dim", "Tab input/list · Ctrl+D delete selected · Esc close")), this.theme.fg("borderAccent", "└") + border + this.theme.fg("borderAccent", "┘"));
     return lines;
   }
 
