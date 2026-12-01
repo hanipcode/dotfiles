@@ -563,6 +563,7 @@ cmd_doctor() {
     .config/ghostty/config .config/herdr/config.toml .config/btop/btop.conf
     .config/nvim .config/sketchybar
     .pi/agent/settings.json .claude/settings.json
+    .agents/AGENTS.md .claude/CLAUDE.md .claude-second/CLAUDE.md .codex/AGENTS.md .pi/agent/AGENTS.md
     .config/dotfiles  # not stowed — ensure_sessionizer_link makes this one
   )
   for rel in "${expected[@]}"; do

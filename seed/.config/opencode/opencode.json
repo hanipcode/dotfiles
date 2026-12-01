@@ -37,5 +37,8 @@
       }
     }
   },
-  "websearch": false
+  "websearch": false,
+  "instructions": [
+    "${HOME}/.agents/AGENTS.md"
+  ]
 }

@@ -112,6 +112,11 @@ directory into this repo.
 | Codex | `seed/.codex/config.toml` | `npm i -g @openai/codex` |
 | OpenCode | `AGENTS.md`, `tui.json`, `commands/` stowed; `seed/.config/opencode/` | Brewfile |
 
+**Global instructions** live once in `home/.agents/AGENTS.md`. Tracked symlinks
+expose it as `~/.claude/CLAUDE.md`, `~/.claude-second/CLAUDE.md`,
+`~/.codex/AGENTS.md` and `~/.pi/agent/AGENTS.md`; OpenCode keeps its own
+`AGENTS.md` and loads the shared file through `instructions` in `opencode.json`.
+
 `dot agents` installs whichever are missing, then runs the integrations that
 write into those configs on every machine: `herdr integration install` for each
 agent (the `herdr-agent-state` hooks) and `supernala coding-agent install`
